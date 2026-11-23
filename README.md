@@ -18,5 +18,6 @@ Every doodle is the outline of a randomly grown tree on a grid. The outline of a
 
 ## Files
 - `index.html`: the whole game, no build step.
+- `sw.js`, `manifest.webmanifest`, `icon*`: offline play and "Add to Home Screen". After the first visit the game opens with no network. Bump `VERSION` in `sw.js` when the shell files change.
 - `doodleloop-preview.svg`: animated banner; regenerate with `node tools/make-preview.js`.
 - `tests/loop-invariants.js`: checks that generated loops never cross.
