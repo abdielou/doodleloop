@@ -1,6 +1,6 @@
 // Offline support: cache the app shell on install, cache Google Fonts on first use.
 // Bump VERSION when shell files change so old caches are dropped.
-const VERSION = 'v2';
+const VERSION = 'v3';
 const CACHE = 'doodleloop-' + VERSION;
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
 const FONT_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com'];

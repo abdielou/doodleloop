@@ -14,7 +14,7 @@ A tiny puzzle game based on a doodle I've drawn since I was a kid: one wiggly li
 **[▶ Play it](https://abdielou.github.io/doodleloop/)** (works best on a phone)
 
 ## How the doodles are made
-Every doodle is the outline of a randomly grown tree on a grid. The outline of a tree is always a single closed line that never crosses itself, so there's always exactly one inside.
+Every doodle is the outline of a randomly grown tree on a grid. The grid starts small and compact and stretches to fill the whole screen by level 8, with random bites taken out of its sides so every round has a different outline. The outline of a tree is always a single closed line that never crosses itself, so there's always exactly one inside.
 
 ## Files
 - `index.html`: the whole game, no build step.
