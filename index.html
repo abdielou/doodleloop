@@ -104,8 +104,9 @@ const hex = h => { h = h.replace('#',''); return [0,2,4].map(i => parseInt(h.sli
 const mix = (a,b,t) => `rgb(${a.map((v,i)=>Math.round(v+(b[i]-v)*t)).join(',')})`;
 const rnd = (lo,hi) => lo + Math.random()*(hi-lo);
 
-// Level curve: size grows until level 8. After that, small decoy loops start appearing,
+// Level curve: size grows until level 8. After that, extra loops start appearing,
 // one more per level (up to 6), each a bit bigger, with gaps that slowly shrink.
+// Any one of the loops can be the sealed one; all the others get a gap.
 const decoysFor = lv => Math.max(0, Math.min(6, lv-8));
 const decoySize = lv => 5 + 3*Math.max(0, lv-9);          // max nodes per decoy
 const gapLen = lv => Math.max(0.6, 1.1 - 0.05*Math.max(0, lv-9)); // gap length in branch widths
@@ -128,12 +129,11 @@ function generate(level){
     if (Math.hypot(dx,dy) < R){ mask[j*N+i]=1; masked.push(j*N+i); }
   }
 
-  // Main tree seeded at the middle; small capped decoy trees seeded elsewhere, all grown at once.
+  // Big tree seeded at a random spot (so its deep end moves around every round);
+  // small capped trees seeded elsewhere, all grown at once.
   const D = decoysFor(level), cap = decoySize(level);
   const nd = (p,q) => Math.hypot(p%N-q%N, (p/N|0)-(q/N|0));
-  let mid=masked[0], md=1e9;
-  for (const m of masked){ const d=Math.hypot(2*(m%N)+1.5-C, 2*(m/N|0)+1.5-C); if (d<md){ md=d; mid=m; } }
-  const seeds=[mid];
+  const seeds=[masked[Math.random()*masked.length|0]];
   for (let tries=0; seeds.length<1+D && tries<2000; tries++){
     const m=masked[Math.random()*masked.length|0];
     if (seeds.every(s=>nd(m,s)>=4)) seeds.push(m);
@@ -195,31 +195,48 @@ function generate(level){
     loops.push({pts, comp:ecomp.get(s0), gap:null});
   }
 
-  // Depth = distance from the open space around the doodle (the easy side).
+  // Any tree big enough to tap can be the sealed one: half the time the big tree, otherwise a small one.
+  const elig = []; for (let c=0;c<seeds.length;c++) if (c===0 || size[c]>=4) elig.push(c);
+  const sealedComp = elig.length>1 && Math.random()<0.5 ? elig[1+(Math.random()*(elig.length-1)|0)] : 0;
+
+  // Depth = how far you have to follow the outside gaps between branches to reach open space.
+  // The open space around the doodle is 0; each step along a gap adds 1.
   const foot = new Uint8Array(GW*GH);
   for (let k=0;k<NN;k++) if (comp[k]>=0){
     const bx=2*(k%N), by=2*(k/N|0);
     for (let yy=by;yy<=by+2;yy++) for (let xx=bx;xx<=bx+2;xx++) foot[yy*GW+xx]=1;
   }
-  const open=[];
-  for (let y=1;y<GH-1;y++) for (let x=1;x<GW-1;x++){ const k=y*GW+x;
-    if (!foot[k] && (foot[k-1]||foot[k+1]||foot[k-GW]||foot[k+GW])) open.push([x,y]); }
+  const dist = new Int32Array(GW*GH).fill(-1); let q=[];
+  for (let y=0;y<GH;y++) for (let x=0;x<GW;x++) if (x===0||y===0||x===GW-1||y===GH-1){ dist[y*GW+x]=0; q.push(y*GW+x); }
+  const flood = (ok, step) => { for (let h=0;h<q.length;h++){ const k=q[h], x=k%GW, y=k/GW|0;
+    for (const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){ const xx=x+dx, yy=y+dy;
+      if (xx<0||yy<0||xx>=GW||yy>=GH) continue; const b=yy*GW+xx;
+      if (dist[b]<0 && ok(b)){ dist[b]=dist[k]+step; q.push(b); } } } };
+  flood(b=>!foot[b], 0);          // open space around the doodle
+  flood(b=>!tree[b], 1);          // then inward along the gaps
   const all=[]; for (let k=0;k<GW*GH;k++) if (tree[k]) all.push(k);
-  const sealedComp = 0;   // the main tree is always the sealed one
-  const rim = new Float32Array(GW*GH); let maxRim=0, minRim=1e9, deep=-1;
-  for (const k of all){ const x=k%GW, y=k/GW|0; let m=1e18;
-    for (const [ox,oy] of open){ const d=(ox-x)**2+(oy-y)**2; if (d<m) m=d; }
-    rim[k]=Math.sqrt(m); minRim=Math.min(minRim,rim[k]);
-    if (cc[k]===sealedComp && rim[k]>maxRim){ maxRim=rim[k]; deep=k; } }
-  for (const k of all) rim[k]=(rim[k]-minRim)/Math.max(1e-6,maxRim-minRim);
+  const cells = all.filter(k=>cc[k]===sealedComp);
+  const raw = new Map();
+  for (const k of cells){ const x=k%GW, y=k/GW|0; let m=1e9;
+    for (let dy=-1;dy<=1;dy++) for (let dx=-1;dx<=1;dx++){ const d=dist[(y+dy)*GW+x+dx]; if (d>=0 && d<m) m=d; }
+    raw.set(k,m); }
+  cells.sort((a,b)=>raw.get(a)-raw.get(b));
+  // Score depth by rank, so every doodle has the same share of easy and deep cells.
+  const rim = new Float32Array(GW*GH), maxRaw = raw.get(cells[cells.length-1]);
+  let below = cells.length; while (below>0 && raw.get(cells[below-1])===maxRaw) below--;
+  for (let lo=0, hi; lo<cells.length; lo=hi){          // cells at the same depth share their middle rank
+    for (hi=lo; hi<cells.length && raw.get(cells[hi])===raw.get(cells[lo]); hi++);
+    const r = lo>=below ? 1 : (lo+hi)/2/below;
+    for (let i=lo;i<hi;i++) rim[cells[i]] = Math.min(1, r);
+  }
+  const deep = cells[cells.length-1];
 
-  // Every loop except the main one gets a gap.
+  // Every loop except the sealed one gets a gap.
   let sealed = null;
   for (const lp of loops){
     if (lp.comp===sealedComp) sealed=lp;
     else lp.gap = {g: Math.random()*lp.pts.length|0, len: gapLen(level)};
   }
-  const cells = all.filter(k=>cc[k]===sealedComp).sort((a,b)=>rim[a]-rim[b]);
   const cpos = new Map(); for (const k of cells) cpos.set(k, T(k%GW+.5, (k/GW|0)+.5));
 
   let minX=1e9,minY=1e9,maxX=-1e9,maxY=-1e9;
