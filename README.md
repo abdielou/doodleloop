@@ -9,7 +9,7 @@ A tiny puzzle game based on a doodle I've drawn since I was a kid: one wiggly li
 - Deeper inside scores more. Depth is how far you'd have to follow the gaps between branches to get out, so the deepest spot moves every round. Taps on the easy outer edge cost points.
 - Faster taps get a bonus.
 - Miss three times and it's game over.
-- From level 9, extra loops show up. Only one loop is sealed, and it can be the big one or a small one. Every other loop has a small gap.
+- From level 9, small trap loops hide inside the doodle. Each has a small gap, so it isn't sealed, and tapping inside one is a miss. They start tiny and take up more of the doodle each level.
 
 **[▶ Play it](https://abdielou.github.io/doodleloop/)** (works best on a phone)
 
